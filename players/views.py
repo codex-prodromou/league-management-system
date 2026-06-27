@@ -21,18 +21,19 @@ def index(request):
     active_season = Season.objects.filter(is_active=True).first()
 
     qs = (
-        PlayerSeason.objects
-        .select_related('player', 'division', 'assigned_team__team')
-        .filter(season=active_season)
+        PlayerSeason.objects.select_related(
+            "player", "division", "assigned_team__team"
+        ).filter(season=active_season)
         if active_season
         else PlayerSeason.objects.none()
     )
 
     divisions = list(Division.objects.filter(is_active=True))
 
-    division_param = request.GET.get('division', '')
+    division_param = request.GET.get("division", "")
     selected_division = next(
-        (d for d in divisions if str(d.id) == division_param), None,
+        (d for d in divisions if str(d.id) == division_param),
+        None,
     )
     if selected_division:
         qs = qs.filter(division=selected_division)
@@ -42,49 +43,61 @@ def index(request):
         if selected_division and selected_division.has_leagues
         else []
     )
-    league_param = request.GET.get('league', '')
+    league_param = request.GET.get("league", "")
     if league_param and league_param in sub_leagues:
         qs = qs.filter(assigned_team__sub_league=league_param)
 
-    view_param = request.GET.get('view', 'all')
-    if view_param == 'top4':
+    view_param = request.GET.get("view", "all")
+    if view_param == "top4":
         qs = qs.filter(is_top_4=True)
-    elif view_param == 'unassigned':
+    elif view_param == "unassigned":
         qs = qs.filter(assigned_team__isnull=True)
     else:
-        view_param = 'all'
+        view_param = "all"
 
-    q = request.GET.get('q', '').strip()
+    q = request.GET.get("q", "").strip()
     if q:
         qs = qs.filter(
-            Q(player__first_name__icontains=q)
-            | Q(player__last_name__icontains=q)
+            Q(player__first_name__icontains=q) | Q(player__last_name__icontains=q)
         )
 
-    return render(request, 'players/index.html', {
-        'player_seasons': qs,
-        'season': active_season,
-        'divisions': divisions,
-        'sub_leagues': sub_leagues,
-        'selected_division': selected_division,
-        'selected_league': league_param if league_param in sub_leagues else '',
-        'view': view_param,
-        'q': q,
-    })
+    return render(
+        request,
+        "players/index.html",
+        {
+            "player_seasons": qs,
+            "season": active_season,
+            "divisions": divisions,
+            "sub_leagues": sub_leagues,
+            "selected_division": selected_division,
+            "selected_league": league_param if league_param in sub_leagues else "",
+            "view": view_param,
+            "q": q,
+        },
+    )
 
 
 @login_required
 def teams(request):
     """Team list for the active season."""
     active_season = Season.objects.filter(is_active=True).first()
-    team_seasons = TeamSeason.objects.select_related(
-        'team', 'division',
-    ).filter(season=active_season) if active_season else TeamSeason.objects.none()
+    team_seasons = (
+        TeamSeason.objects.select_related(
+            "team",
+            "division",
+        ).filter(season=active_season)
+        if active_season
+        else TeamSeason.objects.none()
+    )
 
-    return render(request, 'players/teams.html', {
-        'team_seasons': team_seasons,
-        'season': active_season,
-    })
+    return render(
+        request,
+        "players/teams.html",
+        {
+            "team_seasons": team_seasons,
+            "season": active_season,
+        },
+    )
 
 
 @login_required
@@ -96,21 +109,24 @@ def dugout_card(request, pk):
     actually print this expect to ink those in field-side.
     """
     team_season = get_object_or_404(
-        TeamSeason.objects.select_related('team', 'division', 'season'),
+        TeamSeason.objects.select_related("team", "division", "season"),
         pk=pk,
     )
     roster = (
-        PlayerSeason.objects
-        .select_related('player')
+        PlayerSeason.objects.select_related("player")
         .filter(assigned_team=team_season)
-        .order_by('player__last_name', 'player__first_name')
+        .order_by("player__last_name", "player__first_name")
     )
 
-    return render(request, 'players/dugout_card.html', {
-        'team_season': team_season,
-        'roster': roster,
-        'schedule_slots': range(5),
-    })
+    return render(
+        request,
+        "players/dugout_card.html",
+        {
+            "team_season": team_season,
+            "roster": roster,
+            "schedule_slots": range(5),
+        },
+    )
 
 
 # ── Print surfaces — SFLL-114 (Phase 9) ────────────────────────────────────
@@ -125,17 +141,20 @@ def print_index(request):
     """
     active_season = Season.objects.filter(is_active=True).first()
     team_seasons = (
-        TeamSeason.objects
-        .select_related('team', 'division')
+        TeamSeason.objects.select_related("team", "division")
         .filter(season=active_season)
-        .order_by('division__display_order', 'sub_league', 'team__name')
+        .order_by("division__display_order", "sub_league", "team__name")
         if active_season
         else TeamSeason.objects.none()
     )
-    return render(request, 'players/print_index.html', {
-        'team_seasons': team_seasons,
-        'season': active_season,
-    })
+    return render(
+        request,
+        "players/print_index.html",
+        {
+            "team_seasons": team_seasons,
+            "season": active_season,
+        },
+    )
 
 
 @login_required
@@ -152,24 +171,22 @@ def print_dugout_card(request, team_season_id):
     - Roster with parent/guardian name + emergency contact emails
     """
     team_season = get_object_or_404(
-        TeamSeason.objects.select_related('team__league', 'season__league', 'division'),
+        TeamSeason.objects.select_related("team__league", "season__league", "division"),
         pk=team_season_id,
     )
 
     coach_seasons = list(
-        CoachSeason.objects
-        .filter(team_season=team_season)
-        .select_related('coach__user')
-        .order_by('role', 'coach__user__last_name')
+        CoachSeason.objects.filter(team_season=team_season)
+        .select_related("coach__user")
+        .order_by("role", "coach__user__last_name")
     )
-    head_coach = next((cs for cs in coach_seasons if cs.role == 'head_coach'), None)
-    assistant_coaches = [cs for cs in coach_seasons if cs.role == 'assistant_coach']
+    head_coach = next((cs for cs in coach_seasons if cs.role == "head_coach"), None)
+    assistant_coaches = [cs for cs in coach_seasons if cs.role == "assistant_coach"]
 
     roster = list(
-        PlayerSeason.objects
-        .filter(assigned_team=team_season)
-        .select_related('player')
-        .order_by('player__last_name', 'player__first_name')
+        PlayerSeason.objects.filter(assigned_team=team_season)
+        .select_related("player")
+        .order_by("player__last_name", "player__first_name")
     )
 
     # Sessions stand in for a Game model until that lands — same placeholder
@@ -177,21 +194,25 @@ def print_dugout_card(request, team_season_id):
     # limit to the next 5.
     today = timezone.localdate()
     games = list(
-        Session.objects
-        .filter(division=team_season.division, date__gte=today)
-        .order_by('date', 'start_time')[:5]
+        Session.objects.filter(division=team_season.division, date__gte=today).order_by(
+            "date", "start_time"
+        )[:5]
     )
 
-    auto_print = request.GET.get('print', '1') != '0'
+    auto_print = request.GET.get("print", "1") != "0"
 
-    return render(request, 'players/print_dugout_card.html', {
-        'team_season': team_season,
-        'head_coach': head_coach,
-        'assistant_coaches': assistant_coaches,
-        'roster': roster,
-        'games': games,
-        'auto_print': auto_print,
-    })
+    return render(
+        request,
+        "players/print_dugout_card.html",
+        {
+            "team_season": team_season,
+            "head_coach": head_coach,
+            "assistant_coaches": assistant_coaches,
+            "roster": roster,
+            "games": games,
+            "auto_print": auto_print,
+        },
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -208,12 +229,19 @@ def print_dugout_card(request, team_season_id):
 FAMILY_COMMS_LIMIT = 20
 
 # Roles that may access family-level data (contacts, comms, balance).
-_FAMILY_ACCESS_ROLES = ('cto', 'ses_manager', 'vp_player_agents', 'president', 'player_agent', 'treasurer')
+_FAMILY_ACCESS_ROLES = (
+    "cto",
+    "ses_manager",
+    "vp_player_agents",
+    "president",
+    "player_agent",
+    "treasurer",
+)
 
 
 def encode_family_key(email):
     """Stable, URL-safe handle for a family (currently their account email)."""
-    return urlsafe_base64_encode((email or '').strip().lower().encode())
+    return urlsafe_base64_encode((email or "").strip().lower().encode())
 
 
 def _decode_family_key(family_key):
@@ -245,9 +273,15 @@ def _treasurer_view_only(user, league=None):
     role_qs = user.roles.filter(is_active=True)
     if league is not None:
         role_qs = role_qs.filter(league=league)
-    roles = set(role_qs.values_list('role', flat=True))
-    admin_roles = {'cto', 'ses_manager', 'vp_player_agents', 'president', 'player_agent'}
-    return 'treasurer' in roles and not (roles & admin_roles)
+    roles = set(role_qs.values_list("role", flat=True))
+    admin_roles = {
+        "cto",
+        "ses_manager",
+        "vp_player_agents",
+        "president",
+        "player_agent",
+    }
+    return "treasurer" in roles and not (roles & admin_roles)
 
 
 @login_required
@@ -266,48 +300,60 @@ def family_index(request):
     if not _user_has_role(request.user, *_FAMILY_ACCESS_ROLES, league=league):
         raise PermissionDenied
     if not active_season:
-        return render(request, 'players/family_index.html', {
-            'families': [],
-            'season': None,
-        })
+        return render(
+            request,
+            "players/family_index.html",
+            {
+                "families": [],
+                "season": None,
+            },
+        )
 
     rows = (
-        PlayerSeason.objects
-        .filter(season=active_season)
-        .exclude(account_email='')
-        .values('account_email', 'account_name')
-        .annotate(player_count=Count('id'))
-        .order_by('account_name', 'account_email')
+        PlayerSeason.objects.filter(season=active_season)
+        .exclude(account_email="")
+        .values("account_email", "account_name")
+        .annotate(player_count=Count("id"))
+        .order_by("account_name", "account_email")
     )
 
     # Same email may show under slightly different account_names across
     # registrations; pick the most common name per email.
     grouped = {}
     for row in rows:
-        email = (row['account_email'] or '').lower()
-        entry = grouped.setdefault(email, {
-            'email': email,
-            'names': Counter(),
-            'player_count': 0,
-        })
-        entry['names'][row['account_name'] or '(no name)'] += row['player_count']
-        entry['player_count'] += row['player_count']
+        email = (row["account_email"] or "").lower()
+        entry = grouped.setdefault(
+            email,
+            {
+                "email": email,
+                "names": Counter(),
+                "player_count": 0,
+            },
+        )
+        entry["names"][row["account_name"] or "(no name)"] += row["player_count"]
+        entry["player_count"] += row["player_count"]
 
     families = []
     for email, entry in grouped.items():
-        name = entry['names'].most_common(1)[0][0]
-        families.append({
-            'email': email,
-            'name': name,
-            'player_count': entry['player_count'],
-            'family_key': encode_family_key(email),
-        })
-    families.sort(key=lambda f: (f['name'].lower(), f['email']))
+        name = entry["names"].most_common(1)[0][0]
+        families.append(
+            {
+                "email": email,
+                "name": name,
+                "player_count": entry["player_count"],
+                "family_key": encode_family_key(email),
+            }
+        )
+    families.sort(key=lambda f: (f["name"].lower(), f["email"]))
 
-    return render(request, 'players/family_index.html', {
-        'families': families,
-        'season': active_season,
-    })
+    return render(
+        request,
+        "players/family_index.html",
+        {
+            "families": families,
+            "season": active_season,
+        },
+    )
 
 
 @login_required
@@ -326,23 +372,27 @@ def family_detail(request, family_key):
     if not active_season:
         raise Http404("No active season")
 
-    if not _user_has_role(request.user, *_FAMILY_ACCESS_ROLES, league=active_season.league):
+    if not _user_has_role(
+        request.user, *_FAMILY_ACCESS_ROLES, league=active_season.league
+    ):
         raise PermissionDenied
 
     player_seasons = list(
-        PlayerSeason.objects
-        .filter(season=active_season, account_email__iexact=email)
+        PlayerSeason.objects.filter(season=active_season, account_email__iexact=email)
         .select_related(
-            'player', 'division', 'assigned_team__team', 'assigned_team__division',
+            "player",
+            "division",
+            "assigned_team__team",
+            "assigned_team__division",
         )
-        .order_by('player__last_name', 'player__first_name')
+        .order_by("player__last_name", "player__first_name")
     )
     if not player_seasons:
         raise Http404("No players in this family")
 
     # Account name: pick the most common spelling across siblings.
     name_counter = Counter(
-        (ps.account_name or '').strip() for ps in player_seasons if ps.account_name
+        (ps.account_name or "").strip() for ps in player_seasons if ps.account_name
     )
     account_name = name_counter.most_common(1)[0][0] if name_counter else email
 
@@ -352,71 +402,77 @@ def family_detail(request, family_key):
     additional_emails = [
         ps.additional_email for ps in player_seasons if ps.additional_email
     ]
-    secondary_email = next(iter(dict.fromkeys(additional_emails)), '')
+    secondary_email = next(iter(dict.fromkeys(additional_emails)), "")
     contacts = [
         {
-            'role': 'Primary parent',
-            'role_badge': 'primary',
-            'name': account_name,
-            'email': email,
-            'phone': '',
-            'is_placeholder': False,
+            "role": "Primary parent",
+            "role_badge": "primary",
+            "name": account_name,
+            "email": email,
+            "phone": "",
+            "is_placeholder": False,
         },
         {
-            'role': 'Secondary contact',
-            'role_badge': 'secondary',
-            'name': '',
-            'email': secondary_email,
-            'phone': '',
-            'is_placeholder': not secondary_email,
+            "role": "Secondary contact",
+            "role_badge": "secondary",
+            "name": "",
+            "email": secondary_email,
+            "phone": "",
+            "is_placeholder": not secondary_email,
         },
         {
-            'role': 'Emergency contact',
-            'role_badge': 'emergency',
-            'name': '',
-            'email': '',
-            'phone': '',
-            'is_placeholder': True,
+            "role": "Emergency contact",
+            "role_badge": "emergency",
+            "name": "",
+            "email": "",
+            "phone": "",
+            "is_placeholder": True,
         },
     ]
 
     # Division-level volunteer policy — division.name is enough context for
     # now; per-division pledged hours live in a config table that doesn't
     # exist yet. Surface what we know plus the empty shell.
-    division_names = sorted({
-        ps.division.name for ps in player_seasons if ps.division
-    })
+    division_names = sorted({ps.division.name for ps in player_seasons if ps.division})
 
     # Comms history — last N outbound emails to any sibling in this family.
     # Pulled fresh from EmailLog so the family page becomes the audit surface
     # for "did we send them the SES reminder?"
     from communications.models import EmailLog  # local import to avoid cycle
+
     comms_rows = list(
-        EmailLog.objects
-        .filter(player_season__in=player_seasons)
-        .select_related('player_season__player', 'template')
-        .order_by('-sent_at')[:FAMILY_COMMS_LIMIT]
+        EmailLog.objects.filter(player_season__in=player_seasons)
+        .select_related("player_season__player", "template")
+        .order_by("-sent_at")[:FAMILY_COMMS_LIMIT]
     )
 
     league = active_season.league
     treasurer_only = _treasurer_view_only(request.user, league=league)
     is_admin = _user_has_role(
         request.user,
-        'cto', 'ses_manager', 'vp_player_agents', 'president', 'player_agent',
+        "cto",
+        "ses_manager",
+        "vp_player_agents",
+        "president",
+        "player_agent",
         league=league,
     )
     can_see_balance = treasurer_only or is_admin
 
-    return render(request, 'players/family_detail.html', {
-        'email': email,
-        'family_key': family_key,
-        'account_name': account_name,
-        'player_seasons': player_seasons,
-        'contacts': contacts,
-        'division_names': division_names,
-        'comms_rows': comms_rows,
-        'season': active_season,
-        'treasurer_only': treasurer_only,
-        'can_see_balance': can_see_balance,
-        'comms_limit': FAMILY_COMMS_LIMIT,
-    })
+    return render(
+        request,
+        "players/family_detail.html",
+        {
+            "email": email,
+            "family_key": family_key,
+            "account_name": account_name,
+            "player_seasons": player_seasons,
+            "contacts": contacts,
+            "division_names": division_names,
+            "comms_rows": comms_rows,
+            "season": active_season,
+            "treasurer_only": treasurer_only,
+            "can_see_balance": can_see_balance,
+            "comms_limit": FAMILY_COMMS_LIMIT,
+        },
+    )
